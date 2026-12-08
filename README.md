@@ -8,6 +8,7 @@ Please treat the services provided as if they would live in a real-world environ
 
 - `api`: A basic REST gateway, forwarding requests onto service(s).
 - `racing`: A very bare-bones racing service.
+- `sports`: A sports events service, implementing a similar API to racing.
 
 ```
 entain/
@@ -15,6 +16,11 @@ entain/
 │  ├─ proto/
 │  ├─ main.go
 ├─ racing/
+│  ├─ db/
+│  ├─ proto/
+│  ├─ service/
+│  ├─ main.go
+├─ sports/
 │  ├─ db/
 │  ├─ proto/
 │  ├─ service/
@@ -41,7 +47,16 @@ go build && ./racing
 ➜ INFO[0000] gRPC server listening on: localhost:9000
 ```
 
-3. In another terminal window, start our api service...
+3. In another terminal window, start our sports service...
+
+```bash
+cd ./sports
+
+go build && ./sports
+➜ INFO[0000] gRPC server listening on: localhost:9001
+```
+
+4. In another terminal window, start our api service...
 
 ```bash
 cd ./api
@@ -50,7 +65,7 @@ go build && ./api
 ➜ INFO[0000] API server listening on: localhost:8000
 ```
 
-4. Make a request for races...
+5. Make a request for races...
 
 ```bash
 curl -X "POST" "http://localhost:8000/v1/list-races" \
@@ -60,7 +75,18 @@ curl -X "POST" "http://localhost:8000/v1/list-races" \
 }'
 ```
 
-5. Install `protoc`
+... or for sports events, optionally filtered by sport and ordered by start time.
+
+```bash
+curl -X "POST" "http://localhost:8000/v1/list-events" \
+     -H 'Content-Type: application/json' \
+     -d $'{
+  "filter": { "sports": ["Soccer", "Tennis"], "visible": true },
+  "order_by": { "advertised_start_time": "asc" }
+}'
+```
+
+6. Install `protoc`
 
 ```
 brew install protobuf
@@ -76,13 +102,17 @@ export PATH="$PATH:$(go env GOPATH)/bin"
 
 ... or [see here](https://grpc.io/docs/protoc-installation/).
 
-6. Regenerate proto bindings
+7. Regenerate proto bindings
 
-Generate both sets of bindings from top level with 1 command
+Generate all sets of bindings from top level with 1 command
 
 ```bash
-go -C racing generate ./... && go -C api generate ./...
+go -C racing generate ./... && go -C sports generate ./... && go -C api generate ./...
 ```
+
+> Each service has its own proto, and the `api` keeps a copy of each with the `google.api.http`
+> annotations that define its REST routes. When changing a service proto, update the matching copy in
+> `api/proto/` too (keeping its annotations), then regenerate both.
 
 ### Changes/Updates Required
 

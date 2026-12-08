@@ -1,7 +1,12 @@
 # Ignore file or folder
 racing
 api
+sports
 
 # Re-include folder
 !racing/
 !api/
+!sports/
+
+# Generated at startup by the sports service
+sports/db/sports.db
