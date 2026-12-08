@@ -18,7 +18,7 @@ type RacesRepo interface {
 	Init() error
 
 	// List will return a list of races.
-	List(filter *racing.ListRacesRequestFilter) ([]*racing.Race, error)
+	List(filter *racing.ListRacesRequestFilter, order_by *racing.ListRacesRequestOrderBy) ([]*racing.Race, error)
 }
 
 type racesRepo struct {
@@ -43,7 +43,7 @@ func (r *racesRepo) Init() error {
 	return err
 }
 
-func (r *racesRepo) List(filter *racing.ListRacesRequestFilter) ([]*racing.Race, error) {
+func (r *racesRepo) List(filter *racing.ListRacesRequestFilter, order_by *racing.ListRacesRequestOrderBy) ([]*racing.Race, error) {
 	var (
 		err   error
 		query string
@@ -52,7 +52,7 @@ func (r *racesRepo) List(filter *racing.ListRacesRequestFilter) ([]*racing.Race,
 
 	query = getRaceQueries()[racesList]
 
-	query, args = r.applyFilter(query, filter)
+	query, args = r.applyFilterAndOrder(query, filter, order_by)
 
 	rows, err := r.db.Query(query, args...)
 	if err != nil {
@@ -62,34 +62,50 @@ func (r *racesRepo) List(filter *racing.ListRacesRequestFilter) ([]*racing.Race,
 	return r.scanRaces(rows)
 }
 
-func (r *racesRepo) applyFilter(query string, filter *racing.ListRacesRequestFilter) (string, []interface{}) {
+func (r *racesRepo) applyFilterAndOrder(query string, filter *racing.ListRacesRequestFilter, order_by *racing.ListRacesRequestOrderBy) (string, []interface{}) {
 	var (
-		clauses []string
-		args    []interface{}
+		filterClauses []string
+		orderClauses  []string
+		args          []interface{}
 	)
 
-	if filter == nil {
-		return query, args
-	}
+	if filter != nil {
 
-	if len(filter.MeetingIds) > 0 {
-		clauses = append(clauses, "meeting_id IN ("+strings.Repeat("?,", len(filter.MeetingIds)-1)+"?)")
+		if len(filter.MeetingIds) > 0 {
+			filterClauses = append(filterClauses, "meeting_id IN ("+strings.Repeat("?,", len(filter.MeetingIds)-1)+"?)")
 
-		for _, meetingID := range filter.MeetingIds {
-			args = append(args, meetingID)
+			for _, meetingID := range filter.MeetingIds {
+				args = append(args, meetingID)
+			}
 		}
-	}
 
-	if filter.Visible != nil {
-		if *filter.Visible == true {
-			clauses = append(clauses, "visible IS TRUE")
-		} else {
-			clauses = append(clauses, "visible IS FALSE")
+		if filter.Visible != nil {
+			if *filter.Visible == true {
+				filterClauses = append(filterClauses, "visible IS TRUE")
+			} else {
+				filterClauses = append(filterClauses, "visible IS FALSE")
+			}
 		}
+
+		if len(filterClauses) != 0 {
+			query += " WHERE " + strings.Join(filterClauses, " AND ")
+		}
+
 	}
 
-	if len(clauses) != 0 {
-		query += " WHERE " + strings.Join(clauses, " AND ")
+	if order_by != nil {
+		if order_by.AdvertisedStartTime != nil {
+			switch *order_by.AdvertisedStartTime {
+			case "desc":
+				orderClauses = append(orderClauses, "advertised_start_time DESC")
+			case "asc":
+				orderClauses = append(orderClauses, "advertised_start_time ASC")
+			}
+		}
+
+		if len(orderClauses) != 0 {
+			query += " ORDER BY " + strings.Join(orderClauses, ", ")
+		}
 	}
 
 	return query, args
