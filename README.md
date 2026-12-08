@@ -113,16 +113,6 @@ go -C racing generate ./... && go -C api generate ./...
 
 > Document and comment! Please make sure your work is appropriately documented/commented, so fellow developers know whats going on.
 
-**Note:**
-
-To aid in proto generation following any changes, you can run `go generate ./...` from `api` and `racing` directories.
-
-Before you do so, please ensure you have the following installed. You can simply run the following command below in each of `api` and `racing` directories.
-
-```
-go get github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2 google.golang.org/genproto/googleapis/api google.golang.org/grpc/cmd/protoc-gen-go-grpc google.golang.org/protobuf/cmd/protoc-gen-go
-```
-
 ### Good Reading
 
 - [Protocol Buffers](https://developers.google.com/protocol-buffers)
