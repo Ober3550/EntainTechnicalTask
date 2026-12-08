@@ -32,14 +32,6 @@ brew install go
 
 ... or [see here](https://golang.org/doc/install).
 
-2. Install `protoc`
-
-```
-brew install protobuf
-```
-
-... or [see here](https://grpc.io/docs/protoc-installation/).
-
 2. In a terminal window, start our racing service...
 
 ```bash
@@ -67,6 +59,30 @@ curl -X "POST" "http://localhost:8000/v1/list-races" \
   "filter": {}
 }'
 ```
+
+5. Install `protoc`
+
+```
+brew install protobuf
+
+# Install go plugin for generate command
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.25.0
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.1.0
+go install github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@v2.3.0
+
+# Add go bin to PATH for protoc
+export PATH="$PATH:$(go env GOPATH)/bin"
+```
+
+... or [see here](https://grpc.io/docs/protoc-installation/).
+
+6. Regenerate proto bindings
+
+```bash
+go -C racing generate ./...
+go -C api generate ./...
+```
+
 
 ### Changes/Updates Required
 
