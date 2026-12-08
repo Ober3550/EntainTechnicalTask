@@ -4,13 +4,18 @@ package racing;
 option go_package = "/racing";
 
 import "google/protobuf/timestamp.proto";
+import "google/api/annotations.proto";
 
 service Racing {
   // ListRaces will return a collection of all races.
-  rpc ListRaces(ListRacesRequest) returns (ListRacesResponse) {}
+  rpc ListRaces(ListRacesRequest) returns (ListRacesResponse) {
+    option (google.api.http) = { post: "/v1/list-races", body: "*" };
+  }
 
   // GetRace returns a single race by its resource name.
-  rpc GetRace(GetRaceRequest) returns (Race) {}
+  rpc GetRace(GetRaceRequest) returns (Race) {
+    option (google.api.http) = { post: "/v1/get-race", body: "*" };
+  }
 }
 
 /* Requests/Responses */
