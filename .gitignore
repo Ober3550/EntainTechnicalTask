@@ -8,5 +8,6 @@ sports
 !api/
 !sports/
 
-# Generated at startup by the sports service
+# SQLite databases, created and seeded at startup by each service
+racing/db/racing.db
 sports/db/sports.db

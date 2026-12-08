@@ -170,3 +170,50 @@ go -C racing generate ./... && go -C sports generate ./... && go -C api generate
 - [Google API Design](https://cloud.google.com/apis/design)
 - [Go Modules](https://golang.org/ref/mod)
 - [Ubers Go Style Guide](https://github.com/uber-go/guide/blob/2910ce2e11d0e0cba2cece2c60ae45e3a984ffe5/style.md)
+
+### Removing a File From Git History
+
+If a file that shouldn't be in the repo gets committed (e.g. a generated database such as `racing/db/racing.db`, a binary, or a secret), deleting it in a new commit still leaves it in every earlier commit. [`git filter-repo`](https://github.com/newren/git-filter-repo) rewrites history to remove it completely.
+
+> ⚠️ This rewrites history: every affected commit gets a new ID, so open PRs will show the rewritten commits and anyone with a clone has to re-sync. If the file is just unwanted (not sensitive), it's usually simpler to `git rm --cached <file>`, add it to `.gitignore`, and commit.
+
+1. Install it, and start from a clean working tree (`git status` shows nothing to commit).
+
+```bash
+brew install git-filter-repo
+```
+
+2. Back up the repo and the file itself, since the rewrite deletes it from disk.
+
+```bash
+git bundle create ../repo-backup.bundle --all
+cp racing/db/racing.db ../racing.db.bak
+```
+
+3. Remove the file from the history of the branches you name. Listing branches with `--refs` leaves other refs, and the `origin` remote, untouched. Without `--refs` it rewrites every ref and removes `origin`.
+
+```bash
+git filter-repo --force --path racing/db/racing.db --invert-paths \
+  --refs main list-races order-races race-status get-race sports-service
+```
+
+> Commits that *only* changed that file become empty and are dropped.
+
+4. Verify that no commit on those branches still touches the file.
+
+```bash
+git log --oneline sports-service -- racing/db/racing.db   # should print nothing
+```
+
+5. Restore the local copy, stop it being re-added, and force-push the rewritten branches. `--force-with-lease` refuses to overwrite a branch someone else has pushed to since your last fetch.
+
+```bash
+cp ../racing.db.bak racing/db/racing.db
+echo "racing/db/racing.db" >> .gitignore   # then commit .gitignore
+
+git push --force-with-lease origin main list-races order-races race-status get-race sports-service
+```
+
+To undo the rewrite locally before pushing, fetch the old branches back from the backup, e.g. `git fetch ../repo-backup.bundle 'refs/heads/*:refs/heads/*' --update-head-ok --force`.
+
+> If the file contained a secret, treat the secret as leaked and rotate it. Rewriting history doesn't remove copies that were already pushed, cloned or cached.
