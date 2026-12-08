@@ -72,7 +72,28 @@ curl -X "POST" "http://localhost:8000/v1/list-races" \
      -H 'Content-Type: application/json' \
      -d $'{
   "filter": {}
-}'
+}' | jq
+```
+
+... optionally filtered by meeting and visibility, and ordered by start time (`"asc"` or `"desc"`).
+
+```bash
+curl -X "POST" "http://localhost:8000/v1/list-races" \
+     -H 'Content-Type: application/json' \
+     -d $'{
+  "filter": { "meeting_ids": [1, 3], "visible": true },
+  "order_by": { "advertised_start_time": "asc" }
+}' | jq
+```
+
+... or fetch a single race by its ID.
+
+```bash
+curl -X "POST" "http://localhost:8000/v1/get-race" \
+     -H 'Content-Type: application/json' \
+     -d $'{
+  "id": 66
+}' | jq
 ```
 
 ... or for sports events, optionally filtered by sport and ordered by start time.
@@ -83,12 +104,12 @@ curl -X "POST" "http://localhost:8000/v1/list-events" \
      -d $'{
   "filter": { "sports": ["Soccer", "Tennis"], "visible": true },
   "order_by": { "advertised_start_time": "asc" }
-}'
+}' | jq
 ```
 
 6. Install `protoc`
 
-```
+```bash
 brew install protobuf
 
 # Install go plugin for generate command
@@ -96,7 +117,7 @@ go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.25.0
 go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.1.0
 go install github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@v2.3.0
 
-# Add go bin to PATH for protoc
+# Add go bin to .bashrc or .zshrc PATH for protoc
 export PATH="$PATH:$(go env GOPATH)/bin"
 ```
 
