@@ -4,14 +4,18 @@ package racing;
 option go_package = "/racing";
 
 import "google/protobuf/timestamp.proto";
+import "google/api/annotations.proto";
 
 service Racing {
-  // ListRaces will return a collection of all races.
-  rpc ListRaces(ListRacesRequest) returns (ListRacesResponse) {}
+  // ListRaces returns a list of all races.
+  rpc ListRaces(ListRacesRequest) returns (ListRacesResponse) {
+    option (google.api.http) = { post: "/v1/list-races", body: "*" };
+  }
 }
 
 /* Requests/Responses */
 
+// Request for ListRaces call.
 message ListRacesRequest {
   ListRacesRequestFilter filter = 1;
   ListRacesRequestOrderBy order_by = 2;
@@ -28,6 +32,7 @@ message ListRacesRequestFilter {
   optional bool visible = 2;
 }
 
+// Ordering for listing races.
 message ListRacesRequestOrderBy {
   optional string advertised_start_time = 1;
 }
@@ -51,4 +56,3 @@ message Race {
   // Race status whether the race has completed or is yet to run.
   string status = 7;
 }
-
