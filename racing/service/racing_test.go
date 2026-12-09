@@ -2,6 +2,7 @@ package service
 
 import (
 	"database/sql"
+	"fmt"
 	"sort"
 	"testing"
 	"time"
@@ -78,27 +79,6 @@ func newTestService(t *testing.T) Racing {
 	}
 
 	return NewRacingService(db.NewRacesRepo(sqlDB))
-}
-
-// newSeededTestService returns a racing service backed by an in-memory SQLite
-// database filled with the repo's own random seed data (ids 1-100).
-func newSeededTestService(t *testing.T) Racing {
-	t.Helper()
-
-	conn, err := sql.Open("sqlite3", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Each connection to :memory: is a separate database, so pin to one.
-	conn.SetMaxOpenConns(1)
-	t.Cleanup(func() { conn.Close() })
-
-	repo := db.NewRacesRepo(conn)
-	if err := repo.Init(); err != nil {
-		t.Fatal(err)
-	}
-
-	return NewRacingService(repo)
 }
 
 func boolPtr(b bool) *bool { return &b }
@@ -368,22 +348,38 @@ func TestListRaces_Status(t *testing.T) {
 }
 
 func TestGetRace(t *testing.T) {
-	svc := newSeededTestService(t)
+	svc := newTestService(t)
 
-	race, err := svc.GetRace(context.Background(), &racing.GetRaceRequest{Id: 42})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if race.GetId() != 42 {
-		t.Errorf("id = %d, want 42", race.GetId())
-	}
-	if race.GetStatus() != "OPEN" && race.GetStatus() != "CLOSED" {
-		t.Errorf("status = %q, want OPEN or CLOSED", race.GetStatus())
+	for _, want := range fixtureRaces {
+		t.Run(fmt.Sprintf("race %d", want.id), func(t *testing.T) {
+			race, err := svc.GetRace(context.Background(), &racing.GetRaceRequest{Id: want.id})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			wantStart := baseStart.Add(time.Duration(want.startOffset) * time.Minute).Truncate(time.Second)
+			if race.GetId() != want.id {
+				t.Errorf("id = %d, want %d", race.GetId(), want.id)
+			}
+			if race.GetMeetingId() != want.meetingID {
+				t.Errorf("meeting id = %d, want %d", race.GetMeetingId(), want.meetingID)
+			}
+			if race.GetVisible() != want.visible {
+				t.Errorf("visible = %v, want %v", race.GetVisible(), want.visible)
+			}
+			if got := race.GetAdvertisedStartTime().AsTime(); !got.Equal(wantStart) {
+				t.Errorf("advertised start = %s, want %s", got, wantStart)
+			}
+			// Fixtures start 10-60 minutes after baseStart (time.Now()).
+			if race.GetStatus() != "OPEN" {
+				t.Errorf("status = %q, want OPEN", race.GetStatus())
+			}
+		})
 	}
 }
 
 func TestGetRaceErrors(t *testing.T) {
-	svc := newSeededTestService(t)
+	svc := newTestService(t)
 
 	tests := []struct {
 		name string
