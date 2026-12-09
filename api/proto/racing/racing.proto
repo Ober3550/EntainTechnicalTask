@@ -7,13 +7,24 @@ import "google/protobuf/timestamp.proto";
 import "google/api/annotations.proto";
 
 service Racing {
-  // ListRaces returns a list of all races.
+  // ListRaces will return a collection of all races.
   rpc ListRaces(ListRacesRequest) returns (ListRacesResponse) {
     option (google.api.http) = { post: "/v1/list-races", body: "*" };
+  }
+
+  // GetRace returns a single race by its resource name.
+  rpc GetRace(GetRaceRequest) returns (Race) {
+    option (google.api.http) = { post: "/v1/get-race", body: "*" };
   }
 }
 
 /* Requests/Responses */
+
+// Request for GetRace call (AIP-131).
+message GetRaceRequest {
+  // Get race by id
+  int64 id = 1;
+}
 
 // Request for ListRaces call.
 message ListRacesRequest {

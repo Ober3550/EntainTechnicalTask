@@ -2,12 +2,15 @@ package service
 
 import (
 	"database/sql"
+	"fmt"
 	"sort"
 	"testing"
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
 	"golang.org/x/net/context"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"git.neds.sh/matty/entain/racing/db"
 	"git.neds.sh/matty/entain/racing/proto/racing"
@@ -342,4 +345,58 @@ func TestListRaces_Status(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestGetRace(t *testing.T) {
+	svc := newTestService(t)
+
+	for _, want := range fixtureRaces {
+		t.Run(fmt.Sprintf("race %d", want.id), func(t *testing.T) {
+			race, err := svc.GetRace(context.Background(), &racing.GetRaceRequest{Id: want.id})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			wantStart := baseStart.Add(time.Duration(want.startOffset) * time.Minute).Truncate(time.Second)
+			if race.GetId() != want.id {
+				t.Errorf("id = %d, want %d", race.GetId(), want.id)
+			}
+			if race.GetMeetingId() != want.meetingID {
+				t.Errorf("meeting id = %d, want %d", race.GetMeetingId(), want.meetingID)
+			}
+			if race.GetVisible() != want.visible {
+				t.Errorf("visible = %v, want %v", race.GetVisible(), want.visible)
+			}
+			if got := race.GetAdvertisedStartTime().AsTime(); !got.Equal(wantStart) {
+				t.Errorf("advertised start = %s, want %s", got, wantStart)
+			}
+			// Fixtures start 10-60 minutes after baseStart (time.Now()).
+			if race.GetStatus() != "OPEN" {
+				t.Errorf("status = %q, want OPEN", race.GetStatus())
+			}
+		})
+	}
+}
+
+func TestGetRaceErrors(t *testing.T) {
+	svc := newTestService(t)
+
+	tests := []struct {
+		name string
+		id   int64
+		want codes.Code
+	}{
+		{"missing id", 0, codes.InvalidArgument},
+		{"negative id", -1, codes.InvalidArgument},
+		{"unknown id", 99999, codes.NotFound},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := svc.GetRace(context.Background(), &racing.GetRaceRequest{Id: tt.id})
+			if got := status.Code(err); got != tt.want {
+				t.Errorf("code = %v, want %v (err: %v)", got, tt.want, err)
+			}
+		})
+	}
 }
