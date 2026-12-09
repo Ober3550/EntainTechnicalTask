@@ -1,7 +1,13 @@
 # Ignore file or folder
 racing
 api
+sports
 
 # Re-include folder
 !racing/
 !api/
+!sports/
+
+# SQLite databases, created and seeded at startup by each service
+racing/db/racing.db
+sports/db/sports.db
