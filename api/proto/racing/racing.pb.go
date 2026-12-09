@@ -76,6 +76,7 @@ func (x *GetRaceRequest) GetId() int64 {
 	return 0
 }
 
+// Request for ListRaces call.
 type ListRacesRequest struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
@@ -235,6 +236,7 @@ func (x *ListRacesRequestFilter) GetVisible() bool {
 	return false
 }
 
+// Ordering for listing races.
 type ListRacesRequestOrderBy struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache

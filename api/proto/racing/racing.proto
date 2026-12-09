@@ -26,6 +26,7 @@ message GetRaceRequest {
   int64 id = 1;
 }
 
+// Request for ListRaces call.
 message ListRacesRequest {
   ListRacesRequestFilter filter = 1;
   ListRacesRequestOrderBy order_by = 2;
@@ -42,6 +43,7 @@ message ListRacesRequestFilter {
   optional bool visible = 2;
 }
 
+// Ordering for listing races.
 message ListRacesRequestOrderBy {
   optional string advertised_start_time = 1;
 }
@@ -65,4 +67,3 @@ message Race {
   // Race status whether the race has completed or is yet to run.
   string status = 7;
 }
-
