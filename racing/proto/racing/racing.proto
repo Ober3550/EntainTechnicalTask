@@ -21,24 +21,30 @@ message GetRaceRequest {
   int64 id = 1;
 }
 
+// Request for ListRaces call (AIP-132).
 message ListRacesRequest {
-  ListRacesRequestFilter filter = 1;
-  ListRacesRequestOrderBy order_by = 2;
+  // Fields 1 and 2 held the typed ListRacesRequestFilter and
+  // ListRacesRequestOrderBy messages, replaced by the AIP strings below.
+  reserved 1, 2;
+
+  // Filter expression following AIP-160 (https://google.aip.dev/160).
+  // Filterable fields: id, meeting_id, name, number, visible and
+  // advertised_start_time. Supported operators: AND, OR, NOT (or -), =, !=,
+  // <, <=, > and >=. Timestamps are RFC 3339 strings.
+  // Example: `(meeting_id = 1 OR meeting_id = 3) AND visible = true`.
+  // Empty returns all races. Invalid filters return INVALID_ARGUMENT.
+  string filter = 3;
+
+  // Comma-separated fields to order by, each optionally followed by `asc`
+  // (default) or `desc`, following AIP-132 (https://google.aip.dev/132#ordering).
+  // Sortable fields: id, meeting_id, name, number, visible and
+  // advertised_start_time. Example: `advertised_start_time desc`.
+  string order_by = 4;
 }
 
 // Response to ListRaces call.
 message ListRacesResponse {
   repeated Race races = 1;
-}
-
-// Filter for listing races.
-message ListRacesRequestFilter {
-  repeated int64 meeting_ids = 1;
-  optional bool visible = 2;
-}
-
-message ListRacesRequestOrderBy {
-  optional string advertised_start_time = 1;
 }
 
 /* Resources */

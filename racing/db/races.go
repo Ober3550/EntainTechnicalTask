@@ -3,7 +3,6 @@ package db
 import (
 	"database/sql"
 	"errors"
-	"strings"
 	"sync"
 	"time"
 
@@ -18,8 +17,10 @@ type RacesRepo interface {
 	// Init will initialise our races repository.
 	Init() error
 
-	// List will return a list of races.
-	List(filter *racing.ListRacesRequestFilter, order_by *racing.ListRacesRequestOrderBy) ([]*racing.Race, error)
+	// List will return the races matching an AIP-160 filter, in the order given
+	// by an AIP-132 order_by. Either may be empty. A malformed filter or
+	// order_by returns an error wrapping ErrInvalidArgument.
+	List(filter, orderBy string) ([]*racing.Race, error)
 
 	// Get will return the race with the given ID, or ErrNotFound.
 	Get(id int64) (*racing.Race, error)
@@ -50,21 +51,30 @@ func (r *racesRepo) Init() error {
 	return err
 }
 
-func (r *racesRepo) List(filter *racing.ListRacesRequestFilter, order_by *racing.ListRacesRequestOrderBy) ([]*racing.Race, error) {
-	var (
-		err   error
-		query string
-		args  []interface{}
-	)
+func (r *racesRepo) List(filter, orderBy string) ([]*racing.Race, error) {
+	query := getRaceQueries()[racesList]
 
-	query = getRaceQueries()[racesList]
+	where, args, err := raceSchema.where(filter)
+	if err != nil {
+		return nil, err
+	}
+	if where != "" {
+		query += " WHERE " + where
+	}
 
-	query, args = r.applyFilterAndOrder(query, filter, order_by)
+	order, err := raceSchema.orderBy(orderBy)
+	if err != nil {
+		return nil, err
+	}
+	if order != "" {
+		query += " ORDER BY " + order
+	}
 
 	rows, err := r.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 
 	return r.scanRaces(rows)
 }
@@ -88,55 +98,6 @@ func (r *racesRepo) Get(id int64) (*racing.Race, error) {
 	}
 
 	return races[0], nil
-}
-
-func (r *racesRepo) applyFilterAndOrder(query string, filter *racing.ListRacesRequestFilter, order_by *racing.ListRacesRequestOrderBy) (string, []interface{}) {
-	var (
-		filterClauses []string
-		orderClauses  []string
-		args          []interface{}
-	)
-
-	if filter != nil {
-
-		if len(filter.MeetingIds) > 0 {
-			filterClauses = append(filterClauses, "meeting_id IN ("+strings.Repeat("?,", len(filter.MeetingIds)-1)+"?)")
-
-			for _, meetingID := range filter.MeetingIds {
-				args = append(args, meetingID)
-			}
-		}
-
-		if filter.Visible != nil {
-			if *filter.Visible == true {
-				filterClauses = append(filterClauses, "visible IS TRUE")
-			} else {
-				filterClauses = append(filterClauses, "visible IS FALSE")
-			}
-		}
-
-		if len(filterClauses) != 0 {
-			query += " WHERE " + strings.Join(filterClauses, " AND ")
-		}
-
-	}
-
-	if order_by != nil {
-		if order_by.AdvertisedStartTime != nil {
-			switch *order_by.AdvertisedStartTime {
-			case "desc":
-				orderClauses = append(orderClauses, "advertised_start_time DESC")
-			case "asc":
-				orderClauses = append(orderClauses, "advertised_start_time ASC")
-			}
-		}
-
-		if len(orderClauses) != 0 {
-			query += " ORDER BY " + strings.Join(orderClauses, ", ")
-		}
-	}
-
-	return query, args
 }
 
 func (m *racesRepo) scanRaces(

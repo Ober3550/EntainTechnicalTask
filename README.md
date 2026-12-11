@@ -70,21 +70,21 @@ go build && ./api
 ```bash
 curl -X "POST" "http://localhost:8000/v1/list-races" \
      -H 'Content-Type: application/json' \
-     -d $'{
-  "filter": {}
-}' | jq
+     -d '{}' | jq
 ```
 
-... optionally filtered by meeting and visibility, and ordered by start time (`"asc"` or `"desc"`).
+... optionally filtered with an [AIP-160](https://google.aip.dev/160) `filter` string and ordered with an [AIP-132](https://google.aip.dev/132#ordering) `order_by` string.
 
 ```bash
 curl -X "POST" "http://localhost:8000/v1/list-races" \
      -H 'Content-Type: application/json' \
-     -d $'{
-  "filter": { "meeting_ids": [1, 3], "visible": true },
-  "order_by": { "advertised_start_time": "asc" }
+     -d '{
+  "filter": "(meeting_id = 1 OR meeting_id = 3) AND visible = true",
+  "order_by": "advertised_start_time desc"
 }' | jq
 ```
+
+Filterable and sortable fields are `id`, `meeting_id`, `name`, `number`, `visible` and `advertised_start_time`. Filters support `AND`, `OR`, `NOT` (or `-`), `=`, `!=`, `<`, `<=`, `>` and `>=`. Note that AIP-160 binds `OR` tighter than `AND`, so `a AND b OR c` means `a AND (b OR c)`. Timestamps are RFC 3339 strings, e.g. `advertised_start_time > \"2026-12-11T00:00:00Z\"` (escaped inside the JSON string). `order_by` is a comma-separated list of fields, each optionally followed by `asc` (default) or `desc`. An invalid `filter` or `order_by` returns `400 INVALID_ARGUMENT`.
 
 ... or fetch a single race by its ID.
 
