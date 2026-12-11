@@ -112,10 +112,11 @@ curl -X "POST" "http://localhost:8000/v1/list-events" \
 ```bash
 brew install protobuf
 
-# Install go plugin for generate command
-go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.25.0
-go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.1.0
-go install github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@v2.3.0
+# Install go plugins for generate command (versions match the go.mod files)
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+go install github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@v2.34.0
+go install go.einride.tech/aip/cmd/protoc-gen-go-aip@v0.87.0
 
 # Add go bin to .bashrc or .zshrc PATH for protoc
 export PATH="$PATH:$(go env GOPATH)/bin"

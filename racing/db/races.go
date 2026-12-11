@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/golang/protobuf/ptypes"
 	_ "github.com/mattn/go-sqlite3"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"git.neds.sh/matty/entain/racing/proto/racing"
 )
@@ -156,8 +156,9 @@ func (m *racesRepo) scanRaces(
 			return nil, err
 		}
 
-		ts, err := ptypes.TimestampProto(advertisedStart)
-		if err != nil {
+		// CheckValid keeps the range validation ptypes.TimestampProto used to do.
+		ts := timestamppb.New(advertisedStart)
+		if err := ts.CheckValid(); err != nil {
 			return nil, err
 		}
 
