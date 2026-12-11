@@ -68,10 +68,21 @@ func (x *GetRaceRequest) GetId() int64 {
 	return 0
 }
 
+// Request for ListRaces call (AIP-132).
 type ListRacesRequest struct {
-	state         protoimpl.MessageState   `protogen:"open.v1"`
-	Filter        *ListRacesRequestFilter  `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
-	OrderBy       *ListRacesRequestOrderBy `protobuf:"bytes,2,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Filter expression following AIP-160 (https://google.aip.dev/160).
+	// Filterable fields: id, meeting_id, name, number, visible and
+	// advertised_start_time. Supported operators: AND, OR, NOT (or -), =, !=,
+	// <, <=, > and >=. Timestamps are RFC 3339 strings.
+	// Example: `(meeting_id = 1 OR meeting_id = 3) AND visible = true`.
+	// Empty returns all races. Invalid filters return INVALID_ARGUMENT.
+	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
+	// Comma-separated fields to order by, each optionally followed by `asc`
+	// (default) or `desc`, following AIP-132 (https://google.aip.dev/132#ordering).
+	// Sortable fields: id, meeting_id, name, number, visible and
+	// advertised_start_time. Example: `advertised_start_time desc`.
+	OrderBy       string `protobuf:"bytes,4,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -106,18 +117,18 @@ func (*ListRacesRequest) Descriptor() ([]byte, []int) {
 	return file_racing_racing_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *ListRacesRequest) GetFilter() *ListRacesRequestFilter {
+func (x *ListRacesRequest) GetFilter() string {
 	if x != nil {
 		return x.Filter
 	}
-	return nil
+	return ""
 }
 
-func (x *ListRacesRequest) GetOrderBy() *ListRacesRequestOrderBy {
+func (x *ListRacesRequest) GetOrderBy() string {
 	if x != nil {
 		return x.OrderBy
 	}
-	return nil
+	return ""
 }
 
 // Response to ListRaces call.
@@ -165,103 +176,6 @@ func (x *ListRacesResponse) GetRaces() []*Race {
 	return nil
 }
 
-// Filter for listing races.
-type ListRacesRequestFilter struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MeetingIds    []int64                `protobuf:"varint,1,rep,packed,name=meeting_ids,json=meetingIds,proto3" json:"meeting_ids,omitempty"`
-	Visible       *bool                  `protobuf:"varint,2,opt,name=visible,proto3,oneof" json:"visible,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListRacesRequestFilter) Reset() {
-	*x = ListRacesRequestFilter{}
-	mi := &file_racing_racing_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListRacesRequestFilter) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListRacesRequestFilter) ProtoMessage() {}
-
-func (x *ListRacesRequestFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_racing_racing_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListRacesRequestFilter.ProtoReflect.Descriptor instead.
-func (*ListRacesRequestFilter) Descriptor() ([]byte, []int) {
-	return file_racing_racing_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *ListRacesRequestFilter) GetMeetingIds() []int64 {
-	if x != nil {
-		return x.MeetingIds
-	}
-	return nil
-}
-
-func (x *ListRacesRequestFilter) GetVisible() bool {
-	if x != nil && x.Visible != nil {
-		return *x.Visible
-	}
-	return false
-}
-
-type ListRacesRequestOrderBy struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	AdvertisedStartTime *string                `protobuf:"bytes,1,opt,name=advertised_start_time,json=advertisedStartTime,proto3,oneof" json:"advertised_start_time,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
-}
-
-func (x *ListRacesRequestOrderBy) Reset() {
-	*x = ListRacesRequestOrderBy{}
-	mi := &file_racing_racing_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListRacesRequestOrderBy) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListRacesRequestOrderBy) ProtoMessage() {}
-
-func (x *ListRacesRequestOrderBy) ProtoReflect() protoreflect.Message {
-	mi := &file_racing_racing_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListRacesRequestOrderBy.ProtoReflect.Descriptor instead.
-func (*ListRacesRequestOrderBy) Descriptor() ([]byte, []int) {
-	return file_racing_racing_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *ListRacesRequestOrderBy) GetAdvertisedStartTime() string {
-	if x != nil && x.AdvertisedStartTime != nil {
-		return *x.AdvertisedStartTime
-	}
-	return ""
-}
-
 // A race resource.
 type Race struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -285,7 +199,7 @@ type Race struct {
 
 func (x *Race) Reset() {
 	*x = Race{}
-	mi := &file_racing_racing_proto_msgTypes[5]
+	mi := &file_racing_racing_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -297,7 +211,7 @@ func (x *Race) String() string {
 func (*Race) ProtoMessage() {}
 
 func (x *Race) ProtoReflect() protoreflect.Message {
-	mi := &file_racing_racing_proto_msgTypes[5]
+	mi := &file_racing_racing_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -310,7 +224,7 @@ func (x *Race) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Race.ProtoReflect.Descriptor instead.
 func (*Race) Descriptor() ([]byte, []int) {
-	return file_racing_racing_proto_rawDescGZIP(), []int{5}
+	return file_racing_racing_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Race) GetId() int64 {
@@ -368,21 +282,12 @@ const file_racing_racing_proto_rawDesc = "" +
 	"\n" +
 	"\x13racing/racing.proto\x12\x06racing\x1a\x1fgoogle/protobuf/timestamp.proto\" \n" +
 	"\x0eGetRaceRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"\x86\x01\n" +
-	"\x10ListRacesRequest\x126\n" +
-	"\x06filter\x18\x01 \x01(\v2\x1e.racing.ListRacesRequestFilterR\x06filter\x12:\n" +
-	"\border_by\x18\x02 \x01(\v2\x1f.racing.ListRacesRequestOrderByR\aorderBy\"7\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"Q\n" +
+	"\x10ListRacesRequest\x12\x16\n" +
+	"\x06filter\x18\x03 \x01(\tR\x06filter\x12\x19\n" +
+	"\border_by\x18\x04 \x01(\tR\aorderByJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03\"7\n" +
 	"\x11ListRacesResponse\x12\"\n" +
-	"\x05races\x18\x01 \x03(\v2\f.racing.RaceR\x05races\"d\n" +
-	"\x16ListRacesRequestFilter\x12\x1f\n" +
-	"\vmeeting_ids\x18\x01 \x03(\x03R\n" +
-	"meetingIds\x12\x1d\n" +
-	"\avisible\x18\x02 \x01(\bH\x00R\avisible\x88\x01\x01B\n" +
-	"\n" +
-	"\b_visible\"l\n" +
-	"\x17ListRacesRequestOrderBy\x127\n" +
-	"\x15advertised_start_time\x18\x01 \x01(\tH\x00R\x13advertisedStartTime\x88\x01\x01B\x18\n" +
-	"\x16_advertised_start_time\"\xe3\x01\n" +
+	"\x05races\x18\x01 \x03(\v2\f.racing.RaceR\x05races\"\xe3\x01\n" +
 	"\x04Race\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1d\n" +
 	"\n" +
@@ -408,30 +313,26 @@ func file_racing_racing_proto_rawDescGZIP() []byte {
 	return file_racing_racing_proto_rawDescData
 }
 
-var file_racing_racing_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_racing_racing_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_racing_racing_proto_goTypes = []any{
-	(*GetRaceRequest)(nil),          // 0: racing.GetRaceRequest
-	(*ListRacesRequest)(nil),        // 1: racing.ListRacesRequest
-	(*ListRacesResponse)(nil),       // 2: racing.ListRacesResponse
-	(*ListRacesRequestFilter)(nil),  // 3: racing.ListRacesRequestFilter
-	(*ListRacesRequestOrderBy)(nil), // 4: racing.ListRacesRequestOrderBy
-	(*Race)(nil),                    // 5: racing.Race
-	(*timestamppb.Timestamp)(nil),   // 6: google.protobuf.Timestamp
+	(*GetRaceRequest)(nil),        // 0: racing.GetRaceRequest
+	(*ListRacesRequest)(nil),      // 1: racing.ListRacesRequest
+	(*ListRacesResponse)(nil),     // 2: racing.ListRacesResponse
+	(*Race)(nil),                  // 3: racing.Race
+	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
 }
 var file_racing_racing_proto_depIdxs = []int32{
-	3, // 0: racing.ListRacesRequest.filter:type_name -> racing.ListRacesRequestFilter
-	4, // 1: racing.ListRacesRequest.order_by:type_name -> racing.ListRacesRequestOrderBy
-	5, // 2: racing.ListRacesResponse.races:type_name -> racing.Race
-	6, // 3: racing.Race.advertised_start_time:type_name -> google.protobuf.Timestamp
-	1, // 4: racing.Racing.ListRaces:input_type -> racing.ListRacesRequest
-	0, // 5: racing.Racing.GetRace:input_type -> racing.GetRaceRequest
-	2, // 6: racing.Racing.ListRaces:output_type -> racing.ListRacesResponse
-	5, // 7: racing.Racing.GetRace:output_type -> racing.Race
-	6, // [6:8] is the sub-list for method output_type
-	4, // [4:6] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	3, // 0: racing.ListRacesResponse.races:type_name -> racing.Race
+	4, // 1: racing.Race.advertised_start_time:type_name -> google.protobuf.Timestamp
+	1, // 2: racing.Racing.ListRaces:input_type -> racing.ListRacesRequest
+	0, // 3: racing.Racing.GetRace:input_type -> racing.GetRaceRequest
+	2, // 4: racing.Racing.ListRaces:output_type -> racing.ListRacesResponse
+	3, // 5: racing.Racing.GetRace:output_type -> racing.Race
+	4, // [4:6] is the sub-list for method output_type
+	2, // [2:4] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_racing_racing_proto_init() }
@@ -439,15 +340,13 @@ func file_racing_racing_proto_init() {
 	if File_racing_racing_proto != nil {
 		return
 	}
-	file_racing_racing_proto_msgTypes[3].OneofWrappers = []any{}
-	file_racing_racing_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_racing_racing_proto_rawDesc), len(file_racing_racing_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

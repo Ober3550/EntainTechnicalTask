@@ -62,7 +62,7 @@ func insertRace(t *testing.T, sqlDB *sql.DB, id, meetingID int64, visible bool, 
 
 	if _, err := sqlDB.Exec(
 		`INSERT INTO races(id, meeting_id, name, number, visible, advertised_start_time) VALUES (?,?,?,?,?,?)`,
-		id, meetingID, "Race", 1, visible, start.Format(time.RFC3339),
+		id, meetingID, fmt.Sprintf("Race %d", id), 1, visible, start.Format(time.RFC3339),
 	); err != nil {
 		t.Fatalf("inserting race %d: %v", id, err)
 	}
@@ -81,85 +81,35 @@ func newTestService(t *testing.T) Racing {
 	return NewRacingService(db.NewRacesRepo(sqlDB))
 }
 
-func boolPtr(b bool) *bool { return &b }
+// fixtureStart returns the stored (second-truncated) start of a fixture race
+// offset by extra minutes, formatted for use in a filter.
+func fixtureStart(offsetMinutes int) string {
+	return baseStart.Add(time.Duration(offsetMinutes) * time.Minute).UTC().Format(time.RFC3339)
+}
 
-func TestListRaces_Filters(t *testing.T) {
-	tests := []struct {
-		name    string
-		filter  *racing.ListRacesRequestFilter
-		wantIDs []int64
-	}{
-		{
-			name:    "nil filter returns all races",
-			filter:  nil,
-			wantIDs: []int64{1, 2, 3, 4, 5, 6},
-		},
-		{
-			name:    "empty filter returns all races",
-			filter:  &racing.ListRacesRequestFilter{},
-			wantIDs: []int64{1, 2, 3, 4, 5, 6},
-		},
-		{
-			name:    "single meeting id",
-			filter:  &racing.ListRacesRequestFilter{MeetingIds: []int64{1}},
-			wantIDs: []int64{1, 2},
-		},
-		{
-			name:    "multiple meeting ids",
-			filter:  &racing.ListRacesRequestFilter{MeetingIds: []int64{2, 3}},
-			wantIDs: []int64{3, 4, 5},
-		},
-		{
-			name:    "unknown meeting id returns nothing",
-			filter:  &racing.ListRacesRequestFilter{MeetingIds: []int64{99}},
-			wantIDs: nil,
-		},
-		{
-			name:    "visible true returns only visible races",
-			filter:  &racing.ListRacesRequestFilter{Visible: boolPtr(true)},
-			wantIDs: []int64{1, 3, 5},
-		},
-		{
-			name:    "visible false returns only hidden races",
-			filter:  &racing.ListRacesRequestFilter{Visible: boolPtr(false)},
-			wantIDs: []int64{2, 4, 6},
-		},
-		{
-			name:    "meeting ids combined with visible true",
-			filter:  &racing.ListRacesRequestFilter{MeetingIds: []int64{1, 2}, Visible: boolPtr(true)},
-			wantIDs: []int64{1, 3},
-		},
-		{
-			name:    "meeting ids combined with visible false",
-			filter:  &racing.ListRacesRequestFilter{MeetingIds: []int64{2, 3}, Visible: boolPtr(false)},
-			wantIDs: []int64{4},
-		},
+func listRaces(t *testing.T, svc Racing, req *racing.ListRacesRequest) []*racing.Race {
+	t.Helper()
+
+	resp, err := svc.ListRaces(context.Background(), req)
+	if err != nil {
+		t.Fatalf("ListRaces(filter=%q, order_by=%q) returned error: %v", req.GetFilter(), req.GetOrderBy(), err)
 	}
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			svc := newTestService(t)
+	return resp.GetRaces()
+}
 
-			resp, err := svc.ListRaces(context.Background(), &racing.ListRacesRequest{Filter: tc.filter})
-			if err != nil {
-				t.Fatalf("ListRaces returned error: %v", err)
-			}
-
-			gotIDs := make([]int64, 0, len(resp.Races))
-			for _, race := range resp.Races {
-				gotIDs = append(gotIDs, race.Id)
-
-				if tc.filter != nil && tc.filter.Visible != nil && race.Visible != *tc.filter.Visible {
-					t.Errorf("race %d has visible=%v, want %v", race.Id, race.Visible, *tc.filter.Visible)
-				}
-			}
-			sort.Slice(gotIDs, func(i, j int) bool { return gotIDs[i] < gotIDs[j] })
-
-			if !equalIDs(gotIDs, tc.wantIDs) {
-				t.Errorf("got race ids %v, want %v", gotIDs, tc.wantIDs)
-			}
-		})
+func raceIDs(races []*racing.Race) []int64 {
+	ids := make([]int64, 0, len(races))
+	for _, race := range races {
+		ids = append(ids, race.Id)
 	}
+	return ids
+}
+
+func sortedRaceIDs(races []*racing.Race) []int64 {
+	ids := raceIDs(races)
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return ids
 }
 
 func equalIDs(a, b []int64) bool {
@@ -174,100 +124,167 @@ func equalIDs(a, b []int64) bool {
 	return true
 }
 
-func strPtr(s string) *string { return &s }
+func TestListRaces_Filters(t *testing.T) {
+	tests := []struct {
+		name    string
+		filter  string
+		wantIDs []int64
+	}{
+		{name: "empty filter returns all races", filter: "", wantIDs: []int64{1, 2, 3, 4, 5, 6}},
+		{name: "single meeting id", filter: "meeting_id = 1", wantIDs: []int64{1, 2}},
+		{name: "multiple meeting ids", filter: "meeting_id = 2 OR meeting_id = 3", wantIDs: []int64{3, 4, 5}},
+		{name: "unknown meeting id returns nothing", filter: "meeting_id = 99", wantIDs: nil},
+		{name: "meeting id not equal", filter: "meeting_id != 1", wantIDs: []int64{3, 4, 5, 6}},
+		{name: "meeting id range", filter: "meeting_id >= 2 AND meeting_id < 4", wantIDs: []int64{3, 4, 5}},
+		{name: "visible true returns only visible races", filter: "visible = true", wantIDs: []int64{1, 3, 5}},
+		{name: "visible false returns only hidden races", filter: "visible = false", wantIDs: []int64{2, 4, 6}},
+		{name: "NOT negates a comparison", filter: "NOT visible = true", wantIDs: []int64{2, 4, 6}},
+		{name: "minus negates a comparison", filter: "-visible = true", wantIDs: []int64{2, 4, 6}},
+		{name: "by id", filter: "id = 3", wantIDs: []int64{3}},
+		{name: "by name", filter: `name = "Race 5"`, wantIDs: []int64{5}},
+		{
+			name:    "meeting ids combined with visible true",
+			filter:  "(meeting_id = 1 OR meeting_id = 2) AND visible = true",
+			wantIDs: []int64{1, 3},
+		},
+		{
+			// AIP-160 binds OR tighter than AND, so this is
+			// (meeting_id = 2 OR meeting_id = 3) AND visible = false.
+			// With SQL precedence it would wrongly also return 3.
+			name:    "OR binds tighter than AND",
+			filter:  "meeting_id = 2 OR meeting_id = 3 AND visible = false",
+			wantIDs: []int64{4},
+		},
+		{
+			name:    "start time after a timestamp string",
+			filter:  fmt.Sprintf("advertised_start_time > %q", fixtureStart(25)),
+			wantIDs: []int64{1, 2, 4, 6},
+		},
+		{
+			name:    "start time before a timestamp() literal",
+			filter:  fmt.Sprintf("advertised_start_time < timestamp(%q)", fixtureStart(25)),
+			wantIDs: []int64{3, 5},
+		},
+		{
+			// The same instant written with a +10:00 offset must compare as a
+			// point in time, not as text.
+			name:    "start time compared across time zones",
+			filter:  fmt.Sprintf("advertised_start_time > %q", baseStart.Add(25*time.Minute).In(time.FixedZone("AEST", 10*60*60)).Format(time.RFC3339)),
+			wantIDs: []int64{1, 2, 4, 6},
+		},
+		{
+			name:    "start time window combined with visibility",
+			filter:  fmt.Sprintf("advertised_start_time >= %q AND advertised_start_time <= %q AND visible = false", fixtureStart(35), fixtureStart(55)),
+			wantIDs: []int64{2, 6},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			races := listRaces(t, newTestService(t), &racing.ListRacesRequest{Filter: tc.filter})
+
+			if got := sortedRaceIDs(races); !equalIDs(got, tc.wantIDs) {
+				t.Errorf("filter %q: got race ids %v, want %v", tc.filter, got, tc.wantIDs)
+			}
+		})
+	}
+}
 
 func TestListRaces_OrderBy(t *testing.T) {
 	tests := []struct {
 		name    string
-		filter  *racing.ListRacesRequestFilter
-		orderBy *racing.ListRacesRequestOrderBy
+		filter  string
+		orderBy string
 		// wantIDs is the exact expected order.
 		wantIDs []int64
 	}{
+		{name: "ascending by default", orderBy: "advertised_start_time", wantIDs: []int64{3, 5, 1, 6, 2, 4}},
+		{name: "explicit ascending", orderBy: "advertised_start_time asc", wantIDs: []int64{3, 5, 1, 6, 2, 4}},
+		{name: "descending", orderBy: "advertised_start_time desc", wantIDs: []int64{4, 2, 6, 1, 5, 3}},
+		{name: "by id descending", orderBy: "id desc", wantIDs: []int64{6, 5, 4, 3, 2, 1}},
 		{
-			name:    "advertised start time ascending",
-			orderBy: &racing.ListRacesRequestOrderBy{AdvertisedStartTime: strPtr("asc")},
-			wantIDs: []int64{3, 5, 1, 6, 2, 4},
-		},
-		{
-			name:    "advertised start time descending",
-			orderBy: &racing.ListRacesRequestOrderBy{AdvertisedStartTime: strPtr("desc")},
-			wantIDs: []int64{4, 2, 6, 1, 5, 3},
+			name:    "multiple fields",
+			orderBy: "meeting_id desc, advertised_start_time",
+			wantIDs: []int64{6, 5, 3, 4, 1, 2},
 		},
 		{
 			name:    "ascending combined with meeting id filter",
-			filter:  &racing.ListRacesRequestFilter{MeetingIds: []int64{1, 2}},
-			orderBy: &racing.ListRacesRequestOrderBy{AdvertisedStartTime: strPtr("asc")},
+			filter:  "meeting_id = 1 OR meeting_id = 2",
+			orderBy: "advertised_start_time",
 			wantIDs: []int64{3, 1, 2, 4},
 		},
 		{
 			name:    "descending combined with visible filter",
-			filter:  &racing.ListRacesRequestFilter{Visible: boolPtr(true)},
-			orderBy: &racing.ListRacesRequestOrderBy{AdvertisedStartTime: strPtr("desc")},
+			filter:  "visible = true",
+			orderBy: "advertised_start_time desc",
 			wantIDs: []int64{1, 5, 3},
 		},
 		{
 			name:    "descending combined with meeting ids and visible filters",
-			filter:  &racing.ListRacesRequestFilter{MeetingIds: []int64{1, 2, 4}, Visible: boolPtr(false)},
-			orderBy: &racing.ListRacesRequestOrderBy{AdvertisedStartTime: strPtr("desc")},
+			filter:  "(meeting_id = 1 OR meeting_id = 2 OR meeting_id = 4) AND visible = false",
+			orderBy: "advertised_start_time desc",
 			wantIDs: []int64{4, 2, 6},
 		},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			svc := newTestService(t)
+			races := listRaces(t, newTestService(t), &racing.ListRacesRequest{Filter: tc.filter, OrderBy: tc.orderBy})
 
-			resp, err := svc.ListRaces(context.Background(), &racing.ListRacesRequest{Filter: tc.filter, OrderBy: tc.orderBy})
-			if err != nil {
-				t.Fatalf("ListRaces returned error: %v", err)
-			}
-
-			if got := raceIDs(resp.Races); !equalIDs(got, tc.wantIDs) {
-				t.Errorf("got race ids in order %v, want %v", got, tc.wantIDs)
+			if got := raceIDs(races); !equalIDs(got, tc.wantIDs) {
+				t.Errorf("order_by %q: got race ids in order %v, want %v", tc.orderBy, got, tc.wantIDs)
 			}
 		})
 	}
 }
 
-// Without a recognised order the result order is unspecified, so these cases
-// only check that the request succeeds and returns the full, unfiltered set.
-func TestListRaces_OrderByIgnored(t *testing.T) {
+// Without an order_by the result order is unspecified, so this only checks
+// the request succeeds and returns the full set.
+func TestListRaces_EmptyOrderBy(t *testing.T) {
+	races := listRaces(t, newTestService(t), &racing.ListRacesRequest{OrderBy: ""})
+
+	if got, want := sortedRaceIDs(races), []int64{1, 2, 3, 4, 5, 6}; !equalIDs(got, want) {
+		t.Errorf("got race ids %v, want %v", got, want)
+	}
+}
+
+func TestListRaces_InvalidArgument(t *testing.T) {
 	tests := []struct {
 		name    string
-		orderBy *racing.ListRacesRequestOrderBy
+		filter  string
+		orderBy string
 	}{
-		{name: "nil order by", orderBy: nil},
-		{name: "empty order by", orderBy: &racing.ListRacesRequestOrderBy{}},
-		{name: "empty string direction", orderBy: &racing.ListRacesRequestOrderBy{AdvertisedStartTime: strPtr("")}},
-		{name: "unrecognised direction", orderBy: &racing.ListRacesRequestOrderBy{AdvertisedStartTime: strPtr("sideways")}},
-		{name: "upper case direction is not recognised", orderBy: &racing.ListRacesRequestOrderBy{AdvertisedStartTime: strPtr("DESC")}},
+		// Filters rejected by the type-checker built from the Race proto.
+		{name: "filter on unknown field", filter: "track = 1"},
+		{name: "filter on status, which has no column", filter: `status = "OPEN"`},
+		{name: "filter bool field with a string", filter: `visible = "yes"`},
+		{name: "filter int field with a string", filter: `meeting_id = "one"`},
+		{name: "filter syntax error", filter: "meeting_id ="},
+		{name: "filter unbalanced parentheses", filter: "(visible = true"},
+		// Filters that parse but this service doesn't support.
+		{name: "filter timestamp that is not RFC 3339", filter: `advertised_start_time > "yesterday"`},
+		{name: "filter with field on the right-hand side", filter: "1 = meeting_id"},
+		{name: "filter with the has operator", filter: "name:Race"},
+		{name: "filter with a bare term", filter: "Race"},
+		{name: "filter with terms not joined by AND or OR", filter: "visible = true meeting_id = 1"},
+		{name: "filter with a wildcard", filter: `name = "Race*"`},
+		// Order by values rejected by reflection against the Race proto.
+		{name: "order by unknown field", orderBy: "track"},
+		{name: "order by nested path", orderBy: "advertised_start_time.seconds"},
+		{name: "order by status, which has no column", orderBy: "status"},
+		{name: "order by unrecognised direction", orderBy: "advertised_start_time sideways"},
+		{name: "order by upper case direction", orderBy: "advertised_start_time DESC"},
+		{name: "order by invalid character", orderBy: "advertised_start_time; DROP TABLE races"},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			svc := newTestService(t)
-
-			resp, err := svc.ListRaces(context.Background(), &racing.ListRacesRequest{OrderBy: tc.orderBy})
-			if err != nil {
-				t.Fatalf("ListRaces returned error: %v", err)
-			}
-
-			got := raceIDs(resp.Races)
-			sort.Slice(got, func(i, j int) bool { return got[i] < got[j] })
-			if want := []int64{1, 2, 3, 4, 5, 6}; !equalIDs(got, want) {
-				t.Errorf("got race ids %v, want %v", got, want)
+			_, err := newTestService(t).ListRaces(context.Background(), &racing.ListRacesRequest{Filter: tc.filter, OrderBy: tc.orderBy})
+			if got := status.Code(err); got != codes.InvalidArgument {
+				t.Errorf("filter %q, order_by %q: code = %v, want InvalidArgument (err: %v)", tc.filter, tc.orderBy, got, err)
 			}
 		})
 	}
-}
-
-func raceIDs(races []*racing.Race) []int64 {
-	ids := make([]int64, 0, len(races))
-	for _, race := range races {
-		ids = append(ids, race.Id)
-	}
-	return ids
 }
 
 // Status is derived from advertised_start_time against the real clock, so
@@ -328,8 +345,8 @@ func TestListRaces_Status(t *testing.T) {
 		svc := NewRacingService(db.NewRacesRepo(sqlDB))
 
 		resp, err := svc.ListRaces(context.Background(), &racing.ListRacesRequest{
-			Filter:  &racing.ListRacesRequestFilter{MeetingIds: []int64{1}, Visible: boolPtr(true)},
-			OrderBy: &racing.ListRacesRequestOrderBy{AdvertisedStartTime: strPtr("asc")},
+			Filter:  "meeting_id = 1 AND visible = true",
+			OrderBy: "advertised_start_time",
 		})
 		if err != nil {
 			t.Fatalf("ListRaces returned error: %v", err)
