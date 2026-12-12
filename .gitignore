@@ -1,0 +1,7 @@
+# Ignore file or folder
+racing
+api
+
+# Re-include folder
+!racing/
+!api/
