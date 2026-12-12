@@ -2,11 +2,12 @@ package db
 
 import (
 	"database/sql"
-	"github.com/golang/protobuf/ptypes"
-	_ "github.com/mattn/go-sqlite3"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/golang/protobuf/ptypes"
+	_ "github.com/mattn/go-sqlite3"
 
 	"git.neds.sh/matty/entain/racing/proto/racing"
 )
@@ -76,6 +77,14 @@ func (r *racesRepo) applyFilter(query string, filter *racing.ListRacesRequestFil
 
 		for _, meetingID := range filter.MeetingIds {
 			args = append(args, meetingID)
+		}
+	}
+
+	if filter.Visible != nil {
+		if *filter.Visible == true {
+			clauses = append(clauses, "visible IS TRUE")
+		} else {
+			clauses = append(clauses, "visible IS FALSE")
 		}
 	}
 
