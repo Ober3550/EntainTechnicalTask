@@ -22,24 +22,30 @@ message GetRaceRequest {
   int64 id = 1 [(google.api.field_behavior) = REQUIRED];
 }
 
+// Request for ListRaces call (AIP-132).
 message ListRacesRequest {
-  ListRacesRequestFilter filter = 1;
-  ListRacesRequestOrderBy order_by = 2;
+  // Fields 1 and 2 held the typed ListRacesRequestFilter and
+  // ListRacesRequestOrderBy messages, replaced by the AIP strings below.
+  reserved 1, 2;
+
+  // Filter expression following AIP-160 (https://google.aip.dev/160).
+  // Filterable fields: id, meeting_id, name, number, visible,
+  // advertised_start_time and status. Supported operators: AND, OR, NOT
+  // (or -), =, !=, <, <=, > and >=. Timestamps are RFC 3339 strings.
+  // Example: `(meeting_id = 1 OR meeting_id = 3) AND status = "OPEN"`.
+  // Empty returns all races. Invalid filters return INVALID_ARGUMENT.
+  string filter = 3;
+
+  // Comma-separated fields to order by, each optionally followed by `asc`
+  // (default) or `desc`, following AIP-132 (https://google.aip.dev/132#ordering).
+  // Sortable fields: id, meeting_id, name, number, visible,
+  // advertised_start_time and status. Example: `advertised_start_time desc`.
+  string order_by = 4;
 }
 
 // Response to ListRaces call.
 message ListRacesResponse {
   repeated Race races = 1;
-}
-
-// Filter for listing races.
-message ListRacesRequestFilter {
-  repeated int64 meeting_ids = 1;
-  optional bool visible = 2;
-}
-
-message ListRacesRequestOrderBy {
-  optional string advertised_start_time = 1;
 }
 
 /* Resources */
@@ -58,7 +64,9 @@ message Race {
   bool visible = 5;
   // AdvertisedStartTime is the time the race is advertised to run.
   google.protobuf.Timestamp advertised_start_time = 6;
-  // Race status whether the race has completed or is yet to run.
+  // Race status whether the race has completed or is yet to run: OPEN while
+  // advertised_start_time is in the future, otherwise CLOSED. It is derived
+  // when read rather than stored, and can be filtered and ordered on.
   string status = 7;
 }
 
