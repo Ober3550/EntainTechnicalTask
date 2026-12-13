@@ -26,7 +26,7 @@ const (
 // Request for GetRace call (AIP-131).
 type GetRaceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Get race by id
+	// ID of the race to fetch. Must be a positive integer.
 	Id            int64 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -369,9 +369,9 @@ var File_racing_racing_proto protoreflect.FileDescriptor
 
 const file_racing_racing_proto_rawDesc = "" +
 	"\n" +
-	"\x13racing/racing.proto\x12\x06racing\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/api/annotations.proto\" \n" +
-	"\x0eGetRaceRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"\x86\x01\n" +
+	"\x13racing/racing.proto\x12\x06racing\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\"&\n" +
+	"\x0eGetRaceRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\x03B\x04\xe2A\x01\x02R\x02id\"\x86\x01\n" +
 	"\x10ListRacesRequest\x126\n" +
 	"\x06filter\x18\x01 \x01(\v2\x1e.racing.ListRacesRequestFilterR\x06filter\x12:\n" +
 	"\border_by\x18\x02 \x01(\v2\x1f.racing.ListRacesRequestOrderByR\aorderBy\"7\n" +
@@ -394,10 +394,10 @@ const file_racing_racing_proto_rawDesc = "" +
 	"\x06number\x18\x04 \x01(\x03R\x06number\x12\x18\n" +
 	"\avisible\x18\x05 \x01(\bR\avisible\x12N\n" +
 	"\x15advertised_start_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x13advertisedStartTime\x12\x16\n" +
-	"\x06status\x18\a \x01(\tR\x06status2\xaf\x01\n" +
+	"\x06status\x18\a \x01(\tR\x06status2\xae\x01\n" +
 	"\x06Racing\x12[\n" +
-	"\tListRaces\x12\x18.racing.ListRacesRequest\x1a\x19.racing.ListRacesResponse\"\x19\x82\xd3\xe4\x93\x02\x13:\x01*\"\x0e/v1/list-races\x12H\n" +
-	"\aGetRace\x12\x16.racing.GetRaceRequest\x1a\f.racing.Race\"\x17\x82\xd3\xe4\x93\x02\x11:\x01*\"\f/v1/get-raceB\tZ\a/racingb\x06proto3"
+	"\tListRaces\x12\x18.racing.ListRacesRequest\x1a\x19.racing.ListRacesResponse\"\x19\x82\xd3\xe4\x93\x02\x13:\x01*\"\x0e/v1/list-races\x12G\n" +
+	"\aGetRace\x12\x16.racing.GetRaceRequest\x1a\f.racing.Race\"\x16\x82\xd3\xe4\x93\x02\x10\x12\x0e/v1/races/{id}B\tZ\a/racingb\x06proto3"
 
 var (
 	file_racing_racing_proto_rawDescOnce sync.Once
