@@ -256,7 +256,7 @@ func TestListRaces_InvalidArgument(t *testing.T) {
 	}{
 		// Filters rejected by the type-checker built from the Race proto.
 		{name: "filter on unknown field", filter: "track = 1"},
-		{name: "filter on status, which has no column", filter: `status = "OPEN"`},
+		{name: "filter status with a non-string", filter: "status = 1"},
 		{name: "filter bool field with a string", filter: `visible = "yes"`},
 		{name: "filter int field with a string", filter: `meeting_id = "one"`},
 		{name: "filter syntax error", filter: "meeting_id ="},
@@ -271,7 +271,6 @@ func TestListRaces_InvalidArgument(t *testing.T) {
 		// Order by values rejected by reflection against the Race proto.
 		{name: "order by unknown field", orderBy: "track"},
 		{name: "order by nested path", orderBy: "advertised_start_time.seconds"},
-		{name: "order by status, which has no column", orderBy: "status"},
 		{name: "order by unrecognised direction", orderBy: "advertised_start_time sideways"},
 		{name: "order by upper case direction", orderBy: "advertised_start_time DESC"},
 		{name: "order by invalid character", orderBy: "advertised_start_time; DROP TABLE races"},
@@ -362,6 +361,44 @@ func TestListRaces_Status(t *testing.T) {
 			}
 		}
 	})
+}
+
+// Status is a SQL expression, so it can be filtered and ordered on like a
+// stored column, and those results must agree with the status returned.
+func TestListRaces_FilterAndOrderByStatus(t *testing.T) {
+	now := time.Now()
+	sqlDB := newTestDB(t)
+	insertRace(t, sqlDB, 1, 1, true, now.Add(-time.Hour))  // CLOSED
+	insertRace(t, sqlDB, 2, 1, true, now.Add(time.Hour))   // OPEN
+	insertRace(t, sqlDB, 3, 2, false, now.Add(-time.Hour)) // CLOSED
+	insertRace(t, sqlDB, 4, 2, true, now.Add(2*time.Hour)) // OPEN
+	svc := NewRacingService(db.NewRacesRepo(sqlDB))
+
+	tests := []struct {
+		name    string
+		filter  string
+		orderBy string
+		// wantIDs is the exact expected order.
+		wantIDs []int64
+	}{
+		{name: "open races", filter: `status = "OPEN"`, orderBy: "id", wantIDs: []int64{2, 4}},
+		{name: "closed races", filter: `status = "CLOSED"`, orderBy: "id", wantIDs: []int64{1, 3}},
+		{name: "not open", filter: `status != "OPEN"`, orderBy: "id", wantIDs: []int64{1, 3}},
+		{name: "unknown status matches nothing", filter: `status = "PENDING"`, wantIDs: nil},
+		{name: "status combined with other fields", filter: `status = "OPEN" AND meeting_id = 2`, orderBy: "id", wantIDs: []int64{4}},
+		{name: "order by status then id", orderBy: "status, id", wantIDs: []int64{1, 3, 2, 4}},
+		{name: "order by status descending then id", orderBy: "status desc, id", wantIDs: []int64{2, 4, 1, 3}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			races := listRaces(t, svc, &racing.ListRacesRequest{Filter: tc.filter, OrderBy: tc.orderBy})
+
+			if got := raceIDs(races); !equalIDs(got, tc.wantIDs) {
+				t.Errorf("filter %q, order_by %q: got race ids %v, want %v", tc.filter, tc.orderBy, got, tc.wantIDs)
+			}
+		})
+	}
 }
 
 func TestGetRace(t *testing.T) {

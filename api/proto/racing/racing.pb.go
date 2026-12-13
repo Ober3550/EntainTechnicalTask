@@ -73,16 +73,16 @@ func (x *GetRaceRequest) GetId() int64 {
 type ListRacesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Filter expression following AIP-160 (https://google.aip.dev/160).
-	// Filterable fields: id, meeting_id, name, number, visible and
-	// advertised_start_time. Supported operators: AND, OR, NOT (or -), =, !=,
-	// <, <=, > and >=. Timestamps are RFC 3339 strings.
-	// Example: `(meeting_id = 1 OR meeting_id = 3) AND visible = true`.
+	// Filterable fields: id, meeting_id, name, number, visible,
+	// advertised_start_time and status. Supported operators: AND, OR, NOT
+	// (or -), =, !=, <, <=, > and >=. Timestamps are RFC 3339 strings.
+	// Example: `(meeting_id = 1 OR meeting_id = 3) AND status = "OPEN"`.
 	// Empty returns all races. Invalid filters return INVALID_ARGUMENT.
 	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
 	// Comma-separated fields to order by, each optionally followed by `asc`
 	// (default) or `desc`, following AIP-132 (https://google.aip.dev/132#ordering).
-	// Sortable fields: id, meeting_id, name, number, visible and
-	// advertised_start_time. Example: `advertised_start_time desc`.
+	// Sortable fields: id, meeting_id, name, number, visible,
+	// advertised_start_time and status. Example: `advertised_start_time desc`.
 	OrderBy       string `protobuf:"bytes,4,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -192,7 +192,9 @@ type Race struct {
 	Visible bool `protobuf:"varint,5,opt,name=visible,proto3" json:"visible,omitempty"`
 	// AdvertisedStartTime is the time the race is advertised to run.
 	AdvertisedStartTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=advertised_start_time,json=advertisedStartTime,proto3" json:"advertised_start_time,omitempty"`
-	// Race status whether the race has completed or is yet to run.
+	// Race status whether the race has completed or is yet to run: OPEN while
+	// advertised_start_time is in the future, otherwise CLOSED. It is derived
+	// when read rather than stored, and can be filtered and ordered on.
 	Status        string `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

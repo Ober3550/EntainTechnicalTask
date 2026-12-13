@@ -24,9 +24,10 @@ func invalidArgf(format string, a ...interface{}) error {
 	return fmt.Errorf("%w: %s", ErrInvalidArgument, fmt.Sprintf(format, a...))
 }
 
-// raceColumns maps Race proto field names to the races table columns that
-// store them. Only these fields can be filtered or ordered on. Fields derived
-// at read time, such as status, have no column and are rejected.
+// raceColumns maps Race proto field names to the SQL expressions that produce
+// them: a races table column, or for derived fields such as status, the same
+// expression the list query selects. Only these fields can be filtered or
+// ordered on.
 var raceColumns = map[string]string{
 	"id":                    "id",
 	"meeting_id":            "meeting_id",
@@ -34,6 +35,7 @@ var raceColumns = map[string]string{
 	"number":                "number",
 	"visible":               "visible",
 	"advertised_start_time": "advertised_start_time",
+	"status":                raceStatusSQL,
 }
 
 // raceSchema is built once from the Race proto descriptor.
@@ -109,7 +111,8 @@ func newQuerySchema(msg proto.Message, columns map[string]string) (*querySchema,
 	return &querySchema{message: msg, columns: columns, declarations: declarations, timestamps: timestamps}, nil
 }
 
-// column returns the SQL expression for a field.
+// column returns the SQL expression for a field. Mapped expressions are
+// inserted as written; they come from code, never from the request.
 func (s *querySchema) column(field string) string {
 	if s.timestamps[field] {
 		return "datetime(" + s.columns[field] + ")"

@@ -57,6 +57,20 @@ func TestWhere_TimestampsCompareAsUTCInstants(t *testing.T) {
 	}
 }
 
+func TestWhere_StatusUsesDerivedExpression(t *testing.T) {
+	cond, args, err := raceSchema.where(`status = "OPEN"`)
+	if err != nil {
+		t.Fatalf("where returned error: %v", err)
+	}
+
+	if want := raceStatusSQL + " = ?"; cond != want {
+		t.Errorf("condition = %q, want %q", cond, want)
+	}
+	if want := []interface{}{"OPEN"}; !reflect.DeepEqual(args, want) {
+		t.Errorf("args = %#v, want %#v", args, want)
+	}
+}
+
 func TestOrderBy_SQL(t *testing.T) {
 	got, err := raceSchema.orderBy("meeting_id desc, advertised_start_time")
 	if err != nil {
