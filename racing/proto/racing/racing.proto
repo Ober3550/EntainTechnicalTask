@@ -4,12 +4,13 @@ package racing;
 option go_package = "/racing";
 
 import "google/protobuf/timestamp.proto";
+import "google/api/field_behavior.proto";
 
 service Racing {
   // ListRaces will return a collection of all races.
   rpc ListRaces(ListRacesRequest) returns (ListRacesResponse) {}
 
-  // GetRace returns a single race by its resource name.
+  // GetRace returns a single race by its ID (AIP-131).
   rpc GetRace(GetRaceRequest) returns (Race) {}
 }
 
@@ -17,8 +18,8 @@ service Racing {
 
 // Request for GetRace call (AIP-131).
 message GetRaceRequest {
-  // Get race by id
-  int64 id = 1;
+  // ID of the race to fetch. Must be a positive integer.
+  int64 id = 1 [(google.api.field_behavior) = REQUIRED];
 }
 
 message ListRacesRequest {

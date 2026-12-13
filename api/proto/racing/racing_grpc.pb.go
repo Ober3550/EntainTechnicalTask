@@ -20,7 +20,8 @@ const _ = grpc.SupportPackageIsVersion7
 type RacingClient interface {
 	// ListRaces will return a collection of all races.
 	ListRaces(ctx context.Context, in *ListRacesRequest, opts ...grpc.CallOption) (*ListRacesResponse, error)
-	// GetRace returns a single race by its resource name.
+	// GetRace returns a single race by its ID (AIP-131).
+	// The ID is carried in the URL path and there is no request body.
 	GetRace(ctx context.Context, in *GetRaceRequest, opts ...grpc.CallOption) (*Race, error)
 }
 
@@ -56,7 +57,8 @@ func (c *racingClient) GetRace(ctx context.Context, in *GetRaceRequest, opts ...
 type RacingServer interface {
 	// ListRaces will return a collection of all races.
 	ListRaces(context.Context, *ListRacesRequest) (*ListRacesResponse, error)
-	// GetRace returns a single race by its resource name.
+	// GetRace returns a single race by its ID (AIP-131).
+	// The ID is carried in the URL path and there is no request body.
 	GetRace(context.Context, *GetRaceRequest) (*Race, error)
 	mustEmbedUnimplementedRacingServer()
 }
