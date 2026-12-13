@@ -5,15 +5,28 @@ option go_package = "/racing";
 
 import "google/protobuf/timestamp.proto";
 import "google/api/annotations.proto";
+import "google/api/field_behavior.proto";
 
 service Racing {
-  // ListRaces returns a list of all races.
+  // ListRaces will return a collection of all races.
   rpc ListRaces(ListRacesRequest) returns (ListRacesResponse) {
     option (google.api.http) = { post: "/v1/list-races", body: "*" };
+  }
+
+  // GetRace returns a single race by its ID (AIP-131).
+  // The ID is carried in the URL path and there is no request body.
+  rpc GetRace(GetRaceRequest) returns (Race) {
+    option (google.api.http) = { get: "/v1/races/{id}" };
   }
 }
 
 /* Requests/Responses */
+
+// Request for GetRace call (AIP-131).
+message GetRaceRequest {
+  // ID of the race to fetch. Must be a positive integer.
+  int64 id = 1 [(google.api.field_behavior) = REQUIRED];
+}
 
 // Request for ListRaces call.
 message ListRacesRequest {

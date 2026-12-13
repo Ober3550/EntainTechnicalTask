@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"errors"
 	"strings"
 	"sync"
 	"time"
@@ -19,7 +20,13 @@ type RacesRepo interface {
 
 	// List will return a list of races.
 	List(filter *racing.ListRacesRequestFilter, order_by *racing.ListRacesRequestOrderBy) ([]*racing.Race, error)
+
+	// Get will return the race with the given ID, or ErrNotFound.
+	Get(id int64) (*racing.Race, error)
 }
+
+// ErrNotFound is returned when a requested race does not exist.
+var ErrNotFound = errors.New("race not found")
 
 type racesRepo struct {
 	db   *sql.DB
@@ -60,6 +67,27 @@ func (r *racesRepo) List(filter *racing.ListRacesRequestFilter, order_by *racing
 	}
 
 	return r.scanRaces(rows)
+}
+
+func (r *racesRepo) Get(id int64) (*racing.Race, error) {
+	query := getRaceQueries()[racesList] + " WHERE id = ?"
+
+	rows, err := r.db.Query(query, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	races, err := r.scanRaces(rows)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(races) == 0 {
+		return nil, ErrNotFound
+	}
+
+	return races[0], nil
 }
 
 func (r *racesRepo) applyFilterAndOrder(query string, filter *racing.ListRacesRequestFilter, order_by *racing.ListRacesRequestOrderBy) (string, []interface{}) {
