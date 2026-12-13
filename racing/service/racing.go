@@ -37,9 +37,13 @@ func (s *racingService) ListRaces(ctx context.Context, in *racing.ListRacesReque
 	return &racing.ListRacesResponse{Races: races}, nil
 }
 
+// GetRace implements AIP-131. The id field is REQUIRED: proto3 scalars can't
+// distinguish "unset" from zero, so a zero id is treated as missing.
 func (s *racingService) GetRace(ctx context.Context, in *racing.GetRaceRequest) (*racing.Race, error) {
-
-	if in.GetId() <= 0 {
+	switch id := in.GetId(); {
+	case id == 0:
+		return nil, status.Error(codes.InvalidArgument, "id is required")
+	case id < 0:
 		return nil, status.Error(codes.InvalidArgument, "id must be a positive integer")
 	}
 
