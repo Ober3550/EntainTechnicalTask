@@ -73,7 +73,13 @@ curl -X "POST" "http://localhost:8000/v1/list-races" \
      -d '{}' | jq
 ```
 
-... optionally filtered with an [AIP-160](https://google.aip.dev/160) `filter` string and ordered with an [AIP-132](https://google.aip.dev/132#ordering) `order_by` string.
+... or fetch a single race by its ID ([AIP-131](https://google.aip.dev/131)). The ID is required and is part of the URL path:
+
+```bash
+curl "http://localhost:8000/v1/races/1"
+```
+
+5. Install `protoc`
 
 ```bash
 curl -X "POST" "http://localhost:8000/v1/list-races" \
