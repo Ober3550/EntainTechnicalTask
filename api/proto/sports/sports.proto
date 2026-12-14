@@ -1,0 +1,61 @@
+syntax = "proto3";
+package sports;
+
+option go_package = "/sports";
+
+import "google/protobuf/timestamp.proto";
+import "google/api/annotations.proto";
+
+service Sports {
+  // ListEvents will return a collection of sports events.
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {
+    option (google.api.http) = { post: "/v1/list-events", body: "*" };
+  }
+}
+
+/* Requests/Responses */
+
+// Request for ListEvents call.
+message ListEventsRequest {
+  ListEventsRequestFilter filter = 1;
+  ListEventsRequestOrderBy order_by = 2;
+}
+
+// Response to ListEvents call.
+message ListEventsResponse {
+  repeated Event events = 1;
+}
+
+// Filter for listing events. All fields are optional; unset fields do not filter.
+message ListEventsRequestFilter {
+  // Only return events for these sports, e.g. "Soccer", "Tennis".
+  repeated string sports = 1;
+  // When set, only return events whose visibility matches.
+  optional bool visible = 2;
+}
+
+// Ordering for listing events.
+message ListEventsRequestOrderBy {
+  // Order by advertised start time: "asc" or "desc".
+  optional string advertised_start_time = 1;
+}
+
+/* Resources */
+
+// A sports event resource.
+message Event {
+  // ID represents a unique identifier for the event.
+  int64 id = 1;
+  // Name is the display name of the event, e.g. "Home Team vs Away Team".
+  string name = 2;
+  // Sport is the sport being played, e.g. "Soccer".
+  string sport = 3;
+  // Competition is the league or tournament the event belongs to.
+  string competition = 4;
+  // Visible represents whether or not the event is visible.
+  bool visible = 5;
+  // AdvertisedStartTime is the time the event is advertised to start.
+  google.protobuf.Timestamp advertised_start_time = 6;
+  // Status is OPEN if the event is yet to start, otherwise CLOSED.
+  string status = 7;
+}

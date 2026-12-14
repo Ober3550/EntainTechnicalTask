@@ -382,20 +382,26 @@ func TestGetRaceErrors(t *testing.T) {
 	svc := newTestService(t)
 
 	tests := []struct {
-		name string
-		id   int64
-		want codes.Code
+		name    string
+		req     *racing.GetRaceRequest
+		want    codes.Code
+		wantMsg string
 	}{
-		{"missing id", 0, codes.InvalidArgument},
-		{"negative id", -1, codes.InvalidArgument},
-		{"unknown id", 99999, codes.NotFound},
+		{"nil request", nil, codes.InvalidArgument, "id is required"},
+		{"missing id", &racing.GetRaceRequest{}, codes.InvalidArgument, "id is required"},
+		{"negative id", &racing.GetRaceRequest{Id: -1}, codes.InvalidArgument, "id must be a positive integer"},
+		{"unknown id", &racing.GetRaceRequest{Id: 99999}, codes.NotFound, "race 99999 not found"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := svc.GetRace(context.Background(), &racing.GetRaceRequest{Id: tt.id})
-			if got := status.Code(err); got != tt.want {
-				t.Errorf("code = %v, want %v (err: %v)", got, tt.want, err)
+			_, err := svc.GetRace(context.Background(), tt.req)
+			st := status.Convert(err)
+			if st.Code() != tt.want {
+				t.Errorf("code = %v, want %v (err: %v)", st.Code(), tt.want, err)
+			}
+			if st.Message() != tt.wantMsg {
+				t.Errorf("message = %q, want %q", st.Message(), tt.wantMsg)
 			}
 		})
 	}
