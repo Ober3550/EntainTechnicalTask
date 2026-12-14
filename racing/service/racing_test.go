@@ -23,7 +23,7 @@ type fixtureRace struct {
 	startOffset int
 }
 
-var baseStart = time.Date(2021, 1, 1, 12, 0, 0, 0, time.UTC)
+var baseStart = time.Now()
 
 var fixtureRaces = []fixtureRace{
 	{id: 1, meetingID: 1, visible: true, startOffset: 30},
@@ -34,9 +34,8 @@ var fixtureRaces = []fixtureRace{
 	{id: 6, meetingID: 4, visible: false, startOffset: 40},
 }
 
-// newTestService returns a racing service backed by an in-memory SQLite
-// database populated with fixtureRaces, rather than random seed data.
-func newTestService(t *testing.T) Racing {
+// newTestDB returns an in-memory SQLite database with an empty races table.
+func newTestDB(t *testing.T) *sql.DB {
 	t.Helper()
 
 	sqlDB, err := sql.Open("sqlite3", ":memory:")
@@ -51,14 +50,29 @@ func newTestService(t *testing.T) Racing {
 		t.Fatalf("creating races table: %v", err)
 	}
 
+	return sqlDB
+}
+
+// insertRace adds a single race row, storing start as RFC3339 like the seeder.
+func insertRace(t *testing.T, sqlDB *sql.DB, id, meetingID int64, visible bool, start time.Time) {
+	t.Helper()
+
+	if _, err := sqlDB.Exec(
+		`INSERT INTO races(id, meeting_id, name, number, visible, advertised_start_time) VALUES (?,?,?,?,?,?)`,
+		id, meetingID, "Race", 1, visible, start.Format(time.RFC3339),
+	); err != nil {
+		t.Fatalf("inserting race %d: %v", id, err)
+	}
+}
+
+// newTestService returns a racing service backed by an in-memory SQLite
+// database populated with fixtureRaces, rather than random seed data.
+func newTestService(t *testing.T) Racing {
+	t.Helper()
+
+	sqlDB := newTestDB(t)
 	for _, r := range fixtureRaces {
-		start := baseStart.Add(time.Duration(r.startOffset) * time.Minute).Format(time.RFC3339)
-		if _, err := sqlDB.Exec(
-			`INSERT INTO races(id, meeting_id, name, number, visible, advertised_start_time) VALUES (?,?,?,?,?,?)`,
-			r.id, r.meetingID, "Race", 1, r.visible, start,
-		); err != nil {
-			t.Fatalf("inserting race %d: %v", r.id, err)
-		}
+		insertRace(t, sqlDB, r.id, r.meetingID, r.visible, baseStart.Add(time.Duration(r.startOffset)*time.Minute))
 	}
 
 	return NewRacingService(db.NewRacesRepo(sqlDB))
@@ -251,4 +265,81 @@ func raceIDs(races []*racing.Race) []int64 {
 		ids = append(ids, race.Id)
 	}
 	return ids
+}
+
+// Status is derived from advertised_start_time against the real clock, so
+// these fixtures are placed relative to time.Now() and stay clear of the exact
+// boundary (stored times are truncated to whole seconds).
+func TestListRaces_Status(t *testing.T) {
+	now := time.Now()
+	aest := time.FixedZone("AEST", 10*60*60)
+
+	tests := []struct {
+		name       string
+		start      time.Time
+		wantStatus string
+	}{
+		{name: "years in the past is closed", start: now.AddDate(-5, 0, 0), wantStatus: "CLOSED"},
+		{name: "a day ago is closed", start: now.Add(-24 * time.Hour), wantStatus: "CLOSED"},
+		{name: "a few seconds ago is closed", start: now.Add(-5 * time.Second), wantStatus: "CLOSED"},
+		{name: "a minute from now is open", start: now.Add(time.Minute), wantStatus: "OPEN"},
+		{name: "a day from now is open", start: now.Add(24 * time.Hour), wantStatus: "OPEN"},
+		{name: "years in the future is open", start: now.AddDate(5, 0, 0), wantStatus: "OPEN"},
+		// The same instants written with a +10:00 offset must compare as
+		// absolute times, not by their wall-clock text.
+		{name: "past time stored in another time zone is closed", start: now.Add(-time.Hour).In(aest), wantStatus: "CLOSED"},
+		{name: "future time stored in another time zone is open", start: now.Add(time.Hour).In(aest), wantStatus: "OPEN"},
+	}
+
+	t.Run("single race", func(t *testing.T) {
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				sqlDB := newTestDB(t)
+				insertRace(t, sqlDB, 1, 1, true, tc.start)
+				svc := NewRacingService(db.NewRacesRepo(sqlDB))
+
+				resp, err := svc.ListRaces(context.Background(), &racing.ListRacesRequest{})
+				if err != nil {
+					t.Fatalf("ListRaces returned error: %v", err)
+				}
+				if len(resp.Races) != 1 {
+					t.Fatalf("got %d races, want 1", len(resp.Races))
+				}
+				if got := resp.Races[0].Status; got != tc.wantStatus {
+					t.Errorf("start %s: got status %q, want %q", tc.start.Format(time.RFC3339), got, tc.wantStatus)
+				}
+			})
+		}
+	})
+
+	// All races in one response, sorted and filtered, so each status must be
+	// worked out per race rather than leaking between rows.
+	t.Run("mixed races in one response", func(t *testing.T) {
+		sqlDB := newTestDB(t)
+		want := make(map[int64]string, len(tests))
+		for i, tc := range tests {
+			id := int64(i + 1)
+			insertRace(t, sqlDB, id, 1, true, tc.start)
+			want[id] = tc.wantStatus
+		}
+		svc := NewRacingService(db.NewRacesRepo(sqlDB))
+
+		resp, err := svc.ListRaces(context.Background(), &racing.ListRacesRequest{
+			Filter:  &racing.ListRacesRequestFilter{MeetingIds: []int64{1}, Visible: boolPtr(true)},
+			OrderBy: &racing.ListRacesRequestOrderBy{AdvertisedStartTime: strPtr("asc")},
+		})
+		if err != nil {
+			t.Fatalf("ListRaces returned error: %v", err)
+		}
+		if len(resp.Races) != len(want) {
+			t.Fatalf("got %d races, want %d", len(resp.Races), len(want))
+		}
+
+		for _, race := range resp.Races {
+			if race.Status != want[race.Id] {
+				t.Errorf("race %d (start %s): got status %q, want %q",
+					race.Id, race.AdvertisedStartTime.AsTime().Format(time.RFC3339), race.Status, want[race.Id])
+			}
+		}
+	})
 }
